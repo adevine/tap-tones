@@ -40,9 +40,9 @@ test('how to hold and tap', async t => {
         const problems = [];
         const outline = document.querySelector('.outline');
         for (const plateName in PLATES) {
-            for (const modeNumber in MODES) {
+            for (const modeNumber of MODES) {
                 selectPlate(plateName);
-                selectMode(Number(modeNumber));
+                selectMode(modeNumber);
                 const lines = document.getElementById('nodalLines');
                 const { holdAt, tapAt } = PLATES[plateName].technique[modeNumber];
                 const distanceToLines = ([x, y]) => {
