@@ -2,14 +2,14 @@
 
 Tap Tones is a static website app, hosted on Github Pages, which allows a user to check for different tap tone frequencies of free plates for Mode 1, Mode 2 and Mode 5 resonances.
 
-**Read the relevant section of [CLAUDE-DECISIONS.md](CLAUDE-DECISIONS.md) before changing how any of these work:** TODO as we code.
+**Read the relevant section of [CLAUDE-DECISIONS.md](CLAUDE-DECISIONS.md) before changing how any of these work:** what is measured, finding the frequency, or the look of the page.
 
 ## Structure of the project and architectural principles
 
 - Project is hosted at git@github.com:adevine/tap-tones.git
 - Project is deployed through Github Pages. Every commit and push to main results in a new deployment. A sister repo, adevine.github.io, is the root project for the Github Pages account. Note that project uses a CNAME of www.alexdevine.com, so when this repo is deployed it becomes accessible at https://www.alexdevine.com/tap-tones.
 - There are sister projects practice-log, practice-roulette, violin-tuner and call-and-response (and potentially others as they are added). The general structure, style themes and layout should match the sister projects.
-- It only contains static content. The whole app is in a single page, index.html, which should contain simple, easy-to-read HTML, basic Javascript and CSS (though we may decide to break out separate scripts later). At some point a manifest.webmanifest and service-worker.js make it installable as an app. Since this app will need to display sound analysis graphs, it will also likely need to make use of canvas, but am open to approaches here.
+- It only contains static content. index.html holds the page, its styles and its script, which should be simple, easy-to-read HTML, basic Javascript and CSS. The sound analysis is in tap-analysis.js. At some point a manifest.webmanifest and service-worker.js make it installable as an app. Since this app will need to display sound analysis graphs, it will also likely need to make use of canvas, but am open to approaches here.
 
 ## Principles
 
@@ -22,7 +22,7 @@ Tap Tones is a static website app, hosted on Github Pages, which allows a user t
     - A name that was clear can become too generic when something similar is added, e.g. a second place for saving. Rename the old one then too.
 - No build step. Pushing to Github alone is enough to trigger a deploy.
 - No new dependencies, frameworks or services without asking first. However, since we are doing some relativelyl complicated sound analysis here, we may need some helper dependencies.
-- Tests are in the `tests` folder, and use only Node's built-in test runner and Chrome (and potentially Safari, too). Run them all with `node --test` after every change to index.html or service-worker.js, and add tests for new features. See tests/README.md.
+- Tests are in the `tests` folder, and use only Node's built-in test runner and Chrome (and potentially Safari, too). Run them all with `node --test` after every change to index.html, tap-analysis.js or service-worker.js, and add tests for new features. See tests/README.md.
 - `scratch` is the folder we use for experiments, brainstorming and tests. It is in .gitignore.
 - No special dashes anywhere (i.e. endash or emdash). Just use hyphens instead.
 - Files that shouldn't be on the website (tests and these notes) are listed in `_config.yml`.
@@ -38,4 +38,8 @@ In progress: nothing at the moment.
 
 Ideas for later:
 
-TBD
+- Checking the analysis with recordings of real plates (nothing has been tested on one yet), and using them in the tests.
+- To confirm at violin making school: the back plate's targets, which may be about a whole step above the front plate's (roughly 101, 168 and 393 Hz), and whether the hold and tap positions match what is taught there.
+- Saving the tap tones of each plate, e.g. with its weight and stage, to follow it while it's being thinned.
+- Viola and cello.
+- Installing the page as an app (manifest.webmanifest, service-worker.js and icons), as in the sister apps.

@@ -6,17 +6,17 @@ These tests open Tap Tones in a hidden copy of Chrome, and click, type and navig
 
 Run these from the main folder of the repo.
 
-All tests:
+All tests, which takes about 25 seconds:
 
     node --test
 
 One file:
 
-    node --test tests/future-test-file-name.test.mjs
+    node --test tests/measuring.test.mjs
 
 Only the tests with a certain name (the names in `test("...")`):
 
-    node --test --test-name-pattern="some test name"
+    node --test --test-name-pattern="removing taps"
 
 Run them again whenever a file changes:
 
@@ -26,8 +26,18 @@ If Chrome isn't found, set the `CHROME_PATH` environment variable to where it is
 
 ## What's tested
 
-TODO
+| File | What it covers |
+| --- | --- |
+| tap-analysis.test.mjs | Finding taps and the frequency of each mode, on a thick and a finished plate, also when tapped softly or in a noisy room, and ignoring other sounds. Doesn't need Chrome |
+| measuring.test.mjs | Listening for taps on the page: the results, removing taps, choosing another peak in the graph, microphone problems, and keeping the screen on |
+| page.test.mjs | The targets, what the page remembers, where to hold and tap, the ? button, and whether the page fits on every screen size |
+| safari.test.mjs | Measuring taps in Safari's engine. Needs a Mac with Apple's command line tools, and is skipped otherwise |
+
+The other files are shared code (helpers.mjs), the computer-made taps (plate-sounds.mjs), and a small program that opens the page in Safari's engine (safari-page.swift).
 
 ## Good to know
 
-TODO
+- The tests make no sound and don't use your microphone. The page gets a fake microphone, which hears the taps that the tests play.
+- The taps are computer-made, from published measurements of a real plate. They can't show how well the app works with real plates, rooms and phones, so try those by hand.
+- They use their own empty browser profile, so they never touch your settings.
+- This folder is listed in _config.yml, so it isn't published to the website.
