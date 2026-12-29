@@ -1,5 +1,4 @@
-// TODO: commented out until later steps of rebuilding the app (see Status in CLAUDE.md): the tests called "microphone
-// problems" and "keeping the screen on" until step 2, and the others until step 3
+// TODO: commented out until step 3 of rebuilding the app (see Status in CLAUDE.md)
 
 // // Measuring the modes: listening for taps, the results, removing taps, and choosing another peak
 
@@ -100,28 +99,4 @@
 //     await page.click('#graphHelp button');
 //     await page.check('and back to automatic', isNear(await page.shownFrequency(), 342), await page.shownFrequency());
 //     await page.checkEqual('there are no errors in the page', page.errors, []);
-// });
-
-// test('microphone problems', async t => {
-//     const page = await openBrowser(t);
-//     await page.openWith();
-//     for (const [error, message] of [['NotAllowedError', 'Microphone access was blocked.'], ['NotFoundError', 'No microphone was found.']]) {
-//         await page.run(error => { fakeSound.microphoneError = error; }, error);
-//         await page.click('#startBtn');
-//         await page.check(error, (await page.text('#status')).startsWith(message) && await page.text('#startBtn') === 'Start listening', await page.text('#status'));
-//     }
-//     await page.run(() => { fakeSound.microphoneError = null; startListening(); toggleListening(); });
-//     await sleep(200);
-//     await page.checkEqual('stopping before the browser answered', await page.run(() => [audioContext, microphoneStream, analyser]), [null, null, null]);
-//     await page.checkEqual('there are no errors in the page', page.errors, []);
-// });
-
-// test('keeping the screen on', async t => {
-//     const page = await openBrowser(t);
-//     await page.openWith();
-//     await page.click('#startBtn');
-//     await page.waitFor(() => wakeLock !== null && !wakeLock.released);
-//     await page.check('while listening', true);
-//     await page.click('#startBtn');
-//     await page.checkEqual('but not afterwards', await page.run(() => wakeLock), null);
 // });

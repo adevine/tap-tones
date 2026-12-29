@@ -194,6 +194,11 @@ export async function openBrowser(test) {
         releaseMouse: ({ x, y }) =>
             send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 }),
 
+        async pressKey(key) {
+            await send('Input.dispatchKeyEvent', { type: 'keyDown', key });
+            await send('Input.dispatchKeyEvent', { type: 'keyUp', key });
+        },
+
         // Fills in a text box
         async choose(selector, value) {
             await page.run((selector, value) => {
@@ -225,6 +230,9 @@ export async function openBrowser(test) {
             await page.run(options => fakeSound.playTap(options), options);
             await sleep(900);
         },
+
+        // Plays a plain tone to the microphone until the test ends, with a volume from 0 to 1
+        playTone: (frequency, volume) => page.run((frequency, volume) => fakeSound.playTone(frequency, volume), frequency, volume),
 
         // Starts listening, and waits until that no longer keeps the page from hearing taps (see IGNORE_AFTER_CLICK)
         async startListening() {
@@ -282,6 +290,14 @@ function setUpFakeSound() {
             source.buffer.copyToChannel(samples, 0);
             source.connect(microphone);
             source.start();
+        },
+        playTone(frequency, volume) {
+            const tone = context.createOscillator();
+            tone.frequency.value = frequency;
+            const gain = context.createGain();
+            gain.gain.value = volume;
+            tone.connect(gain).connect(microphone);
+            tone.start();
         }
     };
 

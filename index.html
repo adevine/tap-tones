@@ -240,6 +240,9 @@
             text-align: center;
             color: #666;
         }
+        #status.error {
+            color: var(--red-hover);
+        }
         #reading {
             margin-top: 6px;
             text-align: center;
@@ -256,11 +259,62 @@
         }
 
         /* ── The graph ───────────────────────────────────────────────────── */
+        .graph-area {
+            position: relative; /* for the button in its corner */
+        }
         #graph {
             display: block;
             width: 100%;
             height: 190px;
             margin-top: 8px;
+        }
+        /* the button in the top right corner of the graph, which makes it larger and smaller again */
+        #graphSizeBtn {
+            position: absolute;
+            right: 4px;
+            top: 26px; /* just below the top of the graph itself */
+            display: flex;
+            padding: 9px;
+            background-color: rgba(255, 255, 255, 0.8);
+            border: 1px solid #ccc;
+            color: #555;
+        }
+        #graphSizeBtn:hover {
+            background-color: white;
+            color: #222;
+        }
+        /* while the graph is large, it fills the browser tab, with only the mode buttons and the status above it */
+        .large-graph :is(header, .tabs, footer, .instructions, .technique, #reading) {
+            display: none;
+        }
+        .large-graph .container {
+            box-sizing: border-box;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: none;
+            height: 100vh;
+            height: 100dvh; /* without the part behind a phone browser's own bars, in browsers that know this */
+            margin: 0;
+            padding: 12px;
+            border-radius: 0;
+        }
+        .large-graph .graph-area {
+            flex: 1;
+            min-height: 0;
+        }
+        .large-graph #graph {
+            height: 100%;
+            margin: 0;
+        }
+        .large-graph #status {
+            margin: 8px 0 4px;
+        }
+        /* a phone held sideways has no room for more than the graph */
+        @media (max-height: 450px) {
+            .large-graph .mode-buttons {
+                display: none;
+            }
         }
 
         /* ── Settings ────────────────────────────────────────────────────── */
@@ -405,14 +459,14 @@
             <div class="technique-text">
                 <p><span class="hold-mark"></span> <b>Hold</b> <span id="holdText"></span></p>
                 <p><span class="tap-mark"></span> <b>Tap</b> <span id="tapText"></span></p>
-                <!-- TODO (step 2): turn on the microphone. For now this only changes the button itself. Note its text
-                     and color are changed in showStartButton(). -->
+                <!-- note the text and color of this button are changed in showStartButton() -->
                 <button id="startBtn" onclick="toggleListening()">Start listening</button>
+                <!-- how loud the microphone hears the room, filled in by showVolume() -->
                 <div id="volumeBar" aria-hidden="true"><div id="volumeLevel"></div></div>
             </div>
         </div>
 
-        <!-- what to do now -->
+        <!-- what to do now, or what went wrong -->
         <p id="status" role="status"></p>
 
         <div id="reading">
@@ -421,8 +475,16 @@
             <div id="readingDetails"></div>
         </div>
 
-        <!-- TODO (step 2): the graph, drawn by drawAudioSpectrumGraph() -->
-        <canvas id="graph" role="img" aria-label="Graph of the frequencies"></canvas>
+        <!-- how strong each frequency is in the sound from the microphone, drawn by drawAudioSpectrumGraph() -->
+        <div class="graph-area">
+            <canvas id="graph" role="img" aria-label="Graph of the frequencies"></canvas>
+            <!-- makes the graph fill the browser tab, or small again. Its icon and title are changed in showLargeGraph(). -->
+            <button id="graphSizeBtn" onclick="showLargeGraph(!isGraphLarge)">
+                <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path id="graphSizeIcon"></path>
+                </svg>
+            </button>
+        </div>
     </div>
 
     <!-- the settings, opened by the gear button. Clicking outside the dialog closes it too. Every change takes effect
@@ -445,6 +507,11 @@
     <footer>
         Your microphone audio is analyzed in your browser only. It is never recorded or sent anywhere.
     </footer>
+
+    <!-- the sound: see the top of each file -->
+    <script src="microphone.js"></script>
+    <script src="spectrum-analysis.js"></script>
+    <script src="spectrum-graph.js"></script>
 
     <script>
         // ── Settings ─────────────────────────────────────────────────────────
@@ -513,13 +580,41 @@
             }
         };
 
+        // Where to expect each mode, in Hz, which is highlighted in the graph. This has to cover a plate from the first rough
+        // graduation, when it is still thick and stiff, to the finished one, so it goes much further above the target than
+        // below it. For example, in one front plate mode 5 went from 426 Hz at 4 to 5 mm to 348 Hz at 2.8 mm, and mode 2 from
+        // 238 to 156 Hz. The ranges overlap, and other modes can be in them too (e.g. mode 3 at 342 Hz in the thick plate).
+        // What tells the modes apart is where the plate is held and tapped.
+        const FREQUENCY_RANGES_BY_MODE = {
+            1: { minFrequency: 60, maxFrequency: 200 },
+            2: { minFrequency: 110, maxFrequency: 360 },
+            5: { minFrequency: 270, maxFrequency: 600 }
+        };
+        // how much more the graph shows to the left and right of that range, in Hz
+        const GRAPH_EXTRA_HZ = 20;
+
         // the lowest and highest target that can be set, in Hz
         const MIN_TARGET_HZ = 50;
         const MAX_TARGET_HZ = 620;
 
+        // how often to update the graph and the volume bar while listening, in milliseconds
+        const SHOW_SOUND_INTERVAL_MS = 70;
+        // how much of the latest sound is shown in the graph, in seconds. With more, the peaks are narrower, but the graph
+        // reacts more slowly.
+        const LIVE_SPECTRUM_SECONDS = 0.5;
+        // the same for the volume bar, and the volumes at its left and right end, in decibels
+        const VOLUME_BAR_SECONDS = 0.07;
+        const VOLUME_BAR_MIN_DECIBELS = -70;
+        const VOLUME_BAR_MAX_DECIBELS = -15;
+
         // ── State ────────────────────────────────────────────────────────────
 
-        let isListening = false;     // TODO (step 2): whether the microphone is on. For now, only what the start button shows.
+        let isListening = false;     // whether the microphone is on, or the browser is still asking for permission
+        let showSoundTimer = null;   // the setInterval timer that calls showLatestSound()
+        let liveSpectrum = null;     // the spectrum of the latest sound (see spectrum-analysis.js), or null when not listening
+        let pointerFrequency = null; // the frequency in the graph that the mouse points at, or null if it's elsewhere
+        let isGraphLarge = false;    // whether the graph fills the browser tab
+        let wakeLock = null;         // keeps the screen on while listening
 
         let plate = 'front';         // the plate being tested, one of the keys of PLATES
         let mode = 1;                // the mode being tested, one of MODES
@@ -528,9 +623,89 @@
         // ── Starting and stopping ────────────────────────────────────────────
 
         function toggleListening() {
-            isListening = !isListening;
+            if (isListening) {
+                stopListening();
+            } else {
+                startListening();
+            }
+        }
+
+        async function startListening() {
+            isListening = true;
             showStartButton();
-            showStatus();
+            showStatus('');
+            updateWakeLock();
+
+            let isMicrophoneOn;
+            try {
+                isMicrophoneOn = await startMicrophone();
+            } catch (error) {
+                stopListening();
+                showError(microphoneErrorText(error));
+                return;
+            }
+            if (!isMicrophoneOn) {
+                return; // the user clicked Stop while the browser was asking for permission
+            }
+            showSoundTimer = setInterval(showLatestSound, SHOW_SOUND_INTERVAL_MS);
+            // TODO (step 3): say what to do next, e.g. how many more times to tap
+            showStatus('Listening. Tap the plate and watch the graph.');
+        }
+
+        function stopListening() {
+            isListening = false;
+            clearInterval(showSoundTimer);
+            stopMicrophone();
+            liveSpectrum = null;
+            showVolume(0);
+            drawAudioSpectrumGraph();
+            showStartButton();
+            showStatus('');
+            updateWakeLock();
+        }
+
+        // Called every SHOW_SOUND_INTERVAL_MS while listening: shows the latest sound in the volume bar and the graph
+        function showLatestSound() {
+            const samples = getLatestSamples();
+            const sampleRate = getSampleRate();
+            const lastSeconds = seconds => samples.subarray(-Math.round(seconds * sampleRate));
+
+            showVolume(measureVolume(lastSeconds(VOLUME_BAR_SECONDS)));
+            liveSpectrum = measureSpectrum(fadeInAndOut(lastSeconds(LIVE_SPECTRUM_SECONDS)), sampleRate);
+            drawAudioSpectrumGraph();
+        }
+
+        // Keeps the screen on while listening. Browsers drop this when the user leaves the page, so it's called again when
+        // they come back.
+        async function updateWakeLock() {
+            if (!isListening) {
+                if (wakeLock) {
+                    wakeLock.release();
+                    wakeLock = null;
+                }
+                return;
+            }
+            if (wakeLock || !navigator.wakeLock || document.visibilityState !== 'visible') {
+                return;
+            }
+
+            let newLock;
+            try {
+                newLock = await navigator.wakeLock.request('screen');
+            } catch (error) {
+                return; // e.g. when the battery is low: everything still works, but the screen may turn off
+            }
+            // while we were waiting, the user may have clicked Stop, or another call may have been quicker
+            if (wakeLock || !isListening) {
+                newLock.release();
+                return;
+            }
+            wakeLock = newLock;
+            wakeLock.addEventListener('release', () => {
+                if (wakeLock === newLock) {
+                    wakeLock = null;
+                }
+            });
         }
 
         // ── Choosing the plate, the mode and the targets ─────────────────────
@@ -560,6 +735,7 @@
             saveToLocalStorage('targetFrequencies', targetFrequencies);
             showTargetInputs();
             showModeButtons();
+            drawAudioSpectrumGraph();
         }
 
         // ── Saved settings ───────────────────────────────────────────────────
@@ -623,8 +799,37 @@
         }
 
         // Shows what the user should do now
-        function showStatus() {
-            document.getElementById('status').textContent = isListening ? 'TODO: turn on the microphone' : '';
+        function showStatus(message) {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.classList.remove('error');
+        }
+
+        function showError(message) {
+            showStatus(message);
+            document.getElementById('status').classList.add('error');
+        }
+
+        // What to tell the user when startMicrophone() fails
+        function microphoneErrorText(error) {
+            switch (error.name) {
+                case 'NotSupportedError':
+                    return 'This browser can\'t use the microphone here. Please open this page over https in an up to date browser.';
+                case 'NotAllowedError':
+                    return 'Microphone access was blocked. Please allow microphone access for this site in your browser settings, then try again.';
+                case 'NotFoundError':
+                    return 'No microphone was found. Please connect a microphone and try again.';
+                default:
+                    return 'The microphone could not be started (' + error.message + ').';
+            }
+        }
+
+        // Shows a volume from 0 to 1 (see measureVolume()) in the volume bar. The bar is in decibels, as that's closer to how
+        // loud things sound to us.
+        function showVolume(volume) {
+            const decibels = 20 * Math.log10(volume);
+            const fraction = (decibels - VOLUME_BAR_MIN_DECIBELS) / (VOLUME_BAR_MAX_DECIBELS - VOLUME_BAR_MIN_DECIBELS);
+            document.getElementById('volumeLevel').style.width = Math.min(1, Math.max(0, fraction)) * 100 + '%';
         }
 
         // The boxes for the targets in the settings
@@ -650,33 +855,74 @@
 
         // ── The graph ────────────────────────────────────────────────────────
 
-        // TODO (step 2): draw how strong each frequency is. For now this only marks where the graph will be.
-        function drawAudioSpectrumGraph() {
-            const canvas = document.getElementById('graph');
-            const [width, height] = [canvas.clientWidth, canvas.clientHeight];
-            // draw with as many pixels as the screen really has, so that it's sharp on phones too
-            canvas.width = width * devicePixelRatio;
-            canvas.height = height * devicePixelRatio;
-            const drawing = canvas.getContext('2d');
-            drawing.scale(devicePixelRatio, devicePixelRatio);
+        // The frequencies that the graph shows for the current mode, from its left to its right side
+        function shownFrequencyRange() {
+            const { minFrequency, maxFrequency } = FREQUENCY_RANGES_BY_MODE[mode];
+            return { minFrequency: minFrequency - GRAPH_EXTRA_HZ, maxFrequency: maxFrequency + GRAPH_EXTRA_HZ };
+        }
 
-            drawing.fillStyle = '#eef6fc';
-            drawing.fillRect(0, 0, width, height);
-            drawing.fillStyle = '#666';
-            drawing.font = '16px "Helvetica Neue", sans-serif';
-            drawing.textAlign = 'center';
-            drawing.fillText('TODO: graph', width / 2, height / 2);
+        // Shows the sound that the microphone hears now, or an empty graph while it's off
+        function drawAudioSpectrumGraph() {
+            drawSpectrumGraph(document.getElementById('graph'), {
+                shownRange: shownFrequencyRange(),
+                highlightedRange: FREQUENCY_RANGES_BY_MODE[mode],
+                spectrum: liveSpectrum,
+                targetFrequency: targetFrequencies[plate][mode],
+                pointerFrequency: liveSpectrum ? pointerFrequency : null
+            });
+        }
+
+        // Makes the graph fill the browser tab (true), or puts it back in its place on the page (false)
+        function showLargeGraph(isLarge) {
+            const wasLarge = isGraphLarge;
+            isGraphLarge = isLarge;
+            document.body.classList.toggle('large-graph', isLarge);
+            // four corners that point outwards, or inwards while the graph is large
+            document.getElementById('graphSizeIcon').setAttribute('d', isLarge
+                ? 'M7,2 V7 H2 M11,2 V7 H16 M7,16 V11 H2 M11,16 V11 H16'
+                : 'M2,7 V2 H7 M11,2 H16 V7 M2,11 V16 H7 M11,16 H16 V11');
+            const title = isLarge ? 'Make the graph smaller (Esc)' : 'Make the graph larger';
+            document.getElementById('graphSizeBtn').title = title;
+            document.getElementById('graphSizeBtn').setAttribute('aria-label', title);
+            drawAudioSpectrumGraph();
+            if (wasLarge && !isLarge) {
+                // the page is back at its top now, where the graph may be out of view, e.g. on a phone held sideways
+                document.getElementById('graph').scrollIntoView({ block: 'nearest' });
+            }
+        }
+
+        // Moving the mouse over the graph shows the frequency it points at. Touching the graph on a phone doesn't, as the
+        // finger would be in the way.
+        function setUpGraphPointer() {
+            const canvas = document.getElementById('graph');
+            canvas.addEventListener('pointermove', event => {
+                const x = event.clientX - canvas.getBoundingClientRect().left;
+                pointerFrequency = event.pointerType === 'mouse' ? graphXToFrequency(canvas, shownFrequencyRange(), x) : null;
+                drawAudioSpectrumGraph();
+            });
+            canvas.addEventListener('pointerleave', () => {
+                pointerFrequency = null;
+                drawAudioSpectrumGraph();
+            });
         }
 
         // ── When the page opens ──────────────────────────────────────────────
 
         loadTargetsFromLocalStorage();
         showTargetInputs();
+        setUpGraphPointer();
         addEventListener('resize', drawAudioSpectrumGraph);
+        addEventListener('keydown', event => {
+            if (event.key === 'Escape' && isGraphLarge) {
+                showLargeGraph(false);
+            }
+        });
+        document.addEventListener('visibilitychange', updateWakeLock);
         const savedMode = loadFromLocalStorage('mode');
         mode = MODES.includes(savedMode) ? savedMode : 1;
         const savedPlate = loadFromLocalStorage('plate');
         selectPlate(savedPlate in PLATES ? savedPlate : 'front');
+        showLargeGraph(false);
     </script>
 </body>
 </html>

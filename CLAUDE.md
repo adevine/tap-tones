@@ -9,7 +9,7 @@ Tap Tones is a static website app, hosted on Github Pages, which allows a user t
 - Project is hosted at git@github.com:adevine/tap-tones.git
 - Project is deployed through Github Pages. Every commit and push to main results in a new deployment. A sister repo, adevine.github.io, is the root project for the Github Pages account. Note that project uses a CNAME of www.alexdevine.com, so when this repo is deployed it becomes accessible at https://www.alexdevine.com/tap-tones.
 - There are sister projects practice-log, practice-roulette, violin-tuner and call-and-response (and potentially others as they are added). The general structure, style themes and layout should match the sister projects.
-- It only contains static content. index.html holds the page, its styles and its script, which should be simple, easy-to-read HTML, basic Javascript and CSS. All sound processing, and drawing the spectrum, goes in separate script files, e.g. tap-analysis.js. At some point a manifest.webmanifest and service-worker.js make it installable as an app. Since this app will need to display sound analysis graphs, it will also likely need to make use of canvas, but am open to approaches here.
+- It only contains static content. index.html holds the page, its styles and its script, which should be simple, easy-to-read HTML, basic Javascript and CSS. The sound has its own script files: microphone.js, spectrum-analysis.js, spectrum-graph.js, and (from step 3, see Status) tap-analysis.js. At some point a manifest.webmanifest and service-worker.js make it installable as an app. Since this app will need to display sound analysis graphs, it will also likely need to make use of canvas, but am open to approaches here.
 
 ## Principles
 
@@ -22,7 +22,7 @@ Tap Tones is a static website app, hosted on Github Pages, which allows a user t
     - A name that was clear can become too generic when something similar is added, e.g. a second place for saving. Rename the old one then too.
 - No build step. Pushing to Github alone is enough to trigger a deploy.
 - No new dependencies, frameworks or services without asking first. However, since we are doing some relativelyl complicated sound analysis here, we may need some helper dependencies.
-- Tests are in the `tests` folder, and use only Node's built-in test runner and Chrome (and potentially Safari, too). Run them all with `node --test` after every change to index.html, tap-analysis.js or service-worker.js, and add tests for new features. See tests/README.md.
+- Tests are in the `tests` folder, and use only Node's built-in test runner and Chrome (and potentially Safari, too). Run them all with `node --test` after every change to index.html or any of the scripts, and add tests for new features. See tests/README.md.
 - `scratch` is the folder we use for experiments, brainstorming and tests. It is in .gitignore.
 - No special dashes anywhere (i.e. endash or emdash). Just use hyphens instead.
 - Files that shouldn't be on the website (tests and these notes) are listed in `_config.yml`.
@@ -37,7 +37,7 @@ Keep this section short: only what is in progress, and ideas for later. The plan
 In progress: rebuilding the finished app in three steps, so that each can be reviewed by itself. Commit b3aa80f has the finished version, and step 3 should end up working the same. Every step is one commit, and nothing is pushed until step 3 is done. CLAUDE-DECISIONS.md already describes the finished version. Tests for later steps are commented out until then.
 
 1. The page and its layout, with a start button that only pretends, and "TODO" for the graph. Done.
-2. The microphone, and showing the spectrum in the graph.
+2. The microphone, and showing the spectrum in the graph. Done. The graph moves live while listening, only shows the frequencies around the current mode, and can fill the browser tab, which the finished version didn't have. In step 3 it should freeze at each tap.
 3. Finding taps, and the frequency of the mode in them.
 
 Ideas for later:
