@@ -393,7 +393,7 @@
             <button class="mode-btn" data-mode="5" onclick="selectMode(5)"></button>
         </div>
 
-        <!-- where to hold and tap the plate for this mode, filled in by showTechnique(). The diagram is in millimeters,
+        <!-- where to hold and tap the plate for this mode, filled in by showTappingTechnique(). The diagram is in millimeters,
              with 0,0 in the middle of the plate's top edge. -->
         <div class="technique">
             <svg id="plateDiagram" viewBox="-110 -12 220 380" role="img" aria-label="Where to hold and tap the plate">
@@ -421,7 +421,7 @@
             <div id="readingDetails"></div>
         </div>
 
-        <!-- TODO (step 2): the graph, drawn by drawGraph() -->
+        <!-- TODO (step 2): the graph, drawn by drawAudioSpectrumGraph() -->
         <canvas id="graph" role="img" aria-label="Graph of the frequencies"></canvas>
     </div>
 
@@ -459,7 +459,7 @@
         const PLATES = {
             front: {
                 label: 'Front plate',
-                defaultTargets: { 1: 90, 2: 150, 5: 350 },
+                defaultTargetFrequenciesByMode: { 1: 90, 2: 150, 5: 350 },
                 technique: {
                     1: {
                         nodalLines: 'M0,0 V356 M-60,191 H60',
@@ -486,7 +486,7 @@
             },
             back: {
                 label: 'Back plate',
-                defaultTargets: { 1: null, 2: null, 5: null },
+                defaultTargetFrequenciesByMode: { 1: null, 2: null, 5: null },
                 technique: {
                     1: {
                         nodalLines: 'M0,0 V356 M-58,181 H58',
@@ -523,7 +523,7 @@
 
         let plate = 'front';         // the plate being tested, one of the keys of PLATES
         let mode = 1;                // the mode being tested, one of MODES
-        let targets = {};            // the target frequencies: targets.front[5] is that of mode 5 of the front plate, or null
+        let targetFrequencies = {};  // the target frequencies: targetFrequencies.front[5] is that of mode 5 of the front plate, or null
 
         // ── Starting and stopping ────────────────────────────────────────────
 
@@ -540,24 +540,24 @@
             saveToLocalStorage('plate', plate);
             document.querySelectorAll('.tab-btn').forEach(button =>
                 button.classList.toggle('selected', button.dataset.plate === plate));
-            showTechnique();
+            showTappingTechnique();
             showModeButtons();
-            drawGraph();
+            drawAudioSpectrumGraph();
         }
 
         function selectMode(modeNumber) {
             mode = modeNumber;
             saveToLocalStorage('mode', mode);
-            showTechnique();
+            showTappingTechnique();
             showModeButtons();
-            drawGraph();
+            drawAudioSpectrumGraph();
         }
 
         // Changes a target to what was typed in the settings. Anything that isn't a frequency means no target.
-        function changeTarget(plateName, modeNumber, typedText) {
+        function changeTargetFrequency(plateName, modeNumber, typedText) {
             const frequency = Number(typedText);
-            targets[plateName][modeNumber] = frequency >= MIN_TARGET_HZ && frequency <= MAX_TARGET_HZ ? frequency : null;
-            saveToLocalStorage('targets', targets);
+            targetFrequencies[plateName][modeNumber] = frequency >= MIN_TARGET_HZ && frequency <= MAX_TARGET_HZ ? frequency : null;
+            saveToLocalStorage('targetFrequencies', targetFrequencies);
             showTargetInputs();
             showModeButtons();
         }
@@ -584,9 +584,9 @@
         }
 
         function loadTargetsFromLocalStorage() {
-            const savedTargets = loadFromLocalStorage('targets') ?? {};
+            const savedTargets = loadFromLocalStorage('targetFrequencies') ?? {};
             for (const plateName in PLATES) {
-                targets[plateName] = { ...PLATES[plateName].defaultTargets, ...savedTargets[plateName] };
+                targetFrequencies[plateName] = { ...PLATES[plateName].defaultTargetFrequenciesByMode, ...savedTargets[plateName] };
             }
         }
 
@@ -596,7 +596,7 @@
         function showModeButtons() {
             document.querySelectorAll('.mode-btn').forEach(button => {
                 const modeNumber = Number(button.dataset.mode);
-                const target = targets[plate][modeNumber];
+                const target = targetFrequencies[plate][modeNumber];
                 button.classList.toggle('selected', modeNumber === mode);
                 button.setAttribute('aria-pressed', modeNumber === mode);
                 // TODO (step 3): show the frequency of each mode instead of the "-"
@@ -605,7 +605,7 @@
             });
         }
 
-        function showTechnique() {
+        function showTappingTechnique() {
             const { nodalLines, holdAt, holdText, tapAt, tapText } = PLATES[plate].technique[mode];
             document.getElementById('nodalLines').setAttribute('d', nodalLines);
             for (const [id, [x, y]] of [['holdMark', holdAt], ['tapMark', tapAt]]) {
@@ -632,9 +632,9 @@
             document.getElementById('targetRows').innerHTML = Object.keys(PLATES).map(plateName =>
                 `<tr><th>${PLATES[plateName].label}</th>` + MODES.map(modeNumber =>
                     `<td><input type="number" inputmode="decimal" min="${MIN_TARGET_HZ}" max="${MAX_TARGET_HZ}"
-                        value="${targets[plateName][modeNumber] ?? ''}" data-target="${plateName}-${modeNumber}"
+                        value="${targetFrequencies[plateName][modeNumber] ?? ''}" data-target="${plateName}-${modeNumber}"
                         aria-label="${PLATES[plateName].label}, mode ${modeNumber}, in Hz"
-                        onchange="changeTarget('${plateName}', ${modeNumber}, this.value)"></td>`).join('') + '</tr>').join('');
+                        onchange="changeTargetFrequency('${plateName}', ${modeNumber}, this.value)"></td>`).join('') + '</tr>').join('');
         }
 
         function openSettings() {
@@ -651,7 +651,7 @@
         // ── The graph ────────────────────────────────────────────────────────
 
         // TODO (step 2): draw how strong each frequency is. For now this only marks where the graph will be.
-        function drawGraph() {
+        function drawAudioSpectrumGraph() {
             const canvas = document.getElementById('graph');
             const [width, height] = [canvas.clientWidth, canvas.clientHeight];
             // draw with as many pixels as the screen really has, so that it's sharp on phones too
@@ -672,7 +672,7 @@
 
         loadTargetsFromLocalStorage();
         showTargetInputs();
-        addEventListener('resize', drawGraph);
+        addEventListener('resize', drawAudioSpectrumGraph);
         const savedMode = loadFromLocalStorage('mode');
         mode = MODES.includes(savedMode) ? savedMode : 1;
         const savedPlate = loadFromLocalStorage('plate');

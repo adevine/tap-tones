@@ -29,7 +29,7 @@ test('the targets', async t => {
     await page.reload();
     await page.checkEqual('so is the plate', await modeButton(page, 5), 'Mode 5-target 370');
     await page.checkEqual('every saved name starts with tapTones', await page.run(() => Object.keys(localStorage).filter(name => !name.startsWith('tapTones.'))), []);
-    await page.openWith({ mode: 'x', plate: 7, targets: null });
+    await page.openWith({ mode: 'x', plate: 7, targetFrequencies: null });
     await page.checkEqual('nonsense in the saved data is ignored', [await modeButton(page, 5), page.errors], ['Mode 5-target 350', []]);
 });
 
