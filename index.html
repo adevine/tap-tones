@@ -135,6 +135,15 @@
             background-color: var(--red-hover);
         }
 
+        /* a button that looks like a link in the text around it */
+        .link-btn {
+            padding: 0;
+            background: none;
+            color: inherit;
+            font-size: 1em;
+            text-decoration: underline;
+        }
+
         /* ── Mode buttons, which also show the result of each mode ───────── */
         .mode-buttons {
             display: flex;
@@ -267,6 +276,8 @@
             width: 100%;
             height: 190px;
             margin-top: 8px;
+            cursor: crosshair;
+            touch-action: pan-y; /* dragging sideways chooses a peak, and dragging up and down still scrolls the page */
         }
         /* the button in the top right corner of the graph, which makes it larger and smaller again */
         #graphSizeBtn {
@@ -283,8 +294,54 @@
             background-color: white;
             color: #222;
         }
-        /* while the graph is large, it fills the browser tab, with only the mode buttons and the status above it */
-        .large-graph :is(header, .tabs, footer, .instructions, .technique, #reading) {
+        #graphHelp,
+        #ratio {
+            margin: 6px 0 0;
+            color: #666;
+            font-size: 0.85em;
+            line-height: 1.4;
+            text-align: center;
+        }
+        .taps {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+            margin-top: 10px;
+        }
+        .tap-btn {
+            padding: 8px 10px;
+            border: 1px solid #ccc;
+            background-color: white;
+            color: #333;
+            font-size: 0.9em;
+        }
+        .tap-btn:hover {
+            background-color: #f2f2f2;
+        }
+        .tap-btn span {
+            margin-left: 4px;
+            color: #777;
+        }
+        #clearTapsBtn {
+            padding: 8px;
+            color: #666;
+            font-size: 0.9em;
+        }
+        #ratio {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid #ddd;
+            font-size: 0.95em;
+        }
+        #graphHelp:empty,
+        #ratio:empty {
+            display: none;
+        }
+        /* while the graph is large, it fills the browser tab, with only the mode buttons and the status above it, and the taps
+           below it */
+        .large-graph :is(header, .tabs, footer, .instructions, .technique, #reading, #ratio) {
             display: none;
         }
         .large-graph .container {
@@ -312,7 +369,7 @@
         }
         /* a phone held sideways has no room for more than the graph */
         @media (max-height: 450px) {
-            .large-graph .mode-buttons {
+            .large-graph :is(.mode-buttons, .taps) {
                 display: none;
             }
         }
@@ -437,10 +494,10 @@
                 <li>Hold the plate lightly between thumb and finger at the blue ring, close to the microphone. The dashed lines are where the plate doesn't move in this mode (the nodal lines).</li>
                 <li>Tap at the red dot with a fingertip or knuckle, and let it ring for a second. Repeat this about five times.</li>
             </ol>
-            The result is the middle value of all taps. If the page picked the wrong peak, drag across the graph to the right one. The positions are approximate, so move your fingers a little to find where the mode rings best.
+            The graph shows the sound live, and stops at each tap, so that you can see its peaks. The result is the middle value of all taps. If the page picked the wrong peak, drag across the graph to the right one. The positions are approximate, so move your fingers a little to find where the mode rings best.
         </div>
 
-        <!-- the modes, filled in by showModeButtons() -->
+        <!-- the modes, each with its result so far, filled in by showModeButtons() -->
         <div class="mode-buttons">
             <button class="mode-btn" data-mode="1" onclick="selectMode(1)"></button>
             <button class="mode-btn" data-mode="2" onclick="selectMode(2)"></button>
@@ -470,12 +527,12 @@
         <p id="status" role="status"></p>
 
         <div id="reading">
-            <!-- TODO (step 3): the frequency of the mode, and how it compares to the target -->
-            <div id="modeFrequency">- Hz</div>
+            <!-- the result of the current mode, filled in by showReading() -->
+            <div id="modeFrequency"></div>
             <div id="readingDetails"></div>
         </div>
 
-        <!-- how strong each frequency is in the sound from the microphone, drawn by drawAudioSpectrumGraph() -->
+        <!-- how strong each frequency is, live or in the last tap, drawn by drawAudioSpectrumGraph() -->
         <div class="graph-area">
             <canvas id="graph" role="img" aria-label="Graph of the frequencies"></canvas>
             <!-- makes the graph fill the browser tab, or small again. Its icon and title are changed in showLargeGraph(). -->
@@ -485,6 +542,14 @@
                 </svg>
             </button>
         </div>
+        <!-- what the graph shows, and how to change that, filled in by showGraphHelp() -->
+        <p id="graphHelp"></p>
+
+        <!-- a button for every tap, which removes it, added by showTapButtons() -->
+        <div id="taps" class="taps"></div>
+
+        <!-- how modes 2 and 5 of this plate compare, filled in by showRatio() -->
+        <p id="ratio"></p>
     </div>
 
     <!-- the settings, opened by the gear button. Clicking outside the dialog closes it too. Every change takes effect
@@ -512,6 +577,8 @@
     <script src="microphone.js"></script>
     <script src="spectrum-analysis.js"></script>
     <script src="spectrum-graph.js"></script>
+    <script src="tap-analysis.js"></script>
+    <script src="mode-measurement.js"></script>
 
     <script>
         // ── Settings ─────────────────────────────────────────────────────────
@@ -580,7 +647,7 @@
             }
         };
 
-        // Where to expect each mode, in Hz, which is highlighted in the graph. This has to cover a plate from the first rough
+        // Where to expect each mode, in Hz, which is highlighted in the graph. The page looks for the mode there. This has to cover a plate from the first rough
         // graduation, when it is still thick and stiff, to the finished one, so it goes much further above the target than
         // below it. For example, in one front plate mode 5 went from 426 Hz at 4 to 5 mm to 348 Hz at 2.8 mm, and mode 2 from
         // 238 to 156 Hz. The ranges overlap, and other modes can be in them too (e.g. mode 3 at 342 Hz in the thick plate).
@@ -607,11 +674,35 @@
         const VOLUME_BAR_MIN_DECIBELS = -70;
         const VOLUME_BAR_MAX_DECIBELS = -15;
 
+        // how often to look for taps while listening, in milliseconds. A tap can only be measured for about 0.1 seconds after it
+        // has finished ringing, so this must be well below that.
+        const FIND_TAP_INTERVAL_MS = 25;
+        // touching the screen or clicking makes a sound too, so taps are ignored from just before until just after it, in
+        // seconds
+        const IGNORE_BEFORE_CLICK_SECONDS = 0.1;
+        const IGNORE_AFTER_CLICK_SECONDS = 0.3;
+
+        // how many taps to ask for
+        const TAPS_NEEDED = 5;
+        // if the lowest and highest tap differ by more than this fraction of the result, they are probably not all the same
+        // mode, so the page warns about it
+        const MAX_TAP_SPREAD = 0.03;
+        // when choosing a peak in the graph, how far it may be from the finger or mouse, in pixels
+        const CHOOSE_PEAK_PIXELS = 14;
+
+        const NOTE_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+
         // ── State ────────────────────────────────────────────────────────────
 
         let isListening = false;     // whether the microphone is on, or the browser is still asking for permission
         let showSoundTimer = null;   // the setInterval timer that calls showLatestSound()
         let liveSpectrum = null;     // the spectrum of the latest sound (see spectrum-analysis.js), or null when not listening
+        let findTapTimer = null;     // the setInterval timer that calls lookForNewTap()
+        let lastTapTime = 0;         // when the last tap was, in the microphone's time (see getMicrophoneTime())
+        let lastClickTime = -1;      // when the screen was last touched or clicked, also in the microphone's time
+
+        let isLiveGraphWanted = true; // whether to show the live sound rather than the last tap (see isGraphLive())
+        let isChoosingPeak = false;  // whether the user is dragging across the graph
         let pointerFrequency = null; // the frequency in the graph that the mouse points at, or null if it's elsewhere
         let isGraphLarge = false;    // whether the graph fills the browser tab
         let wakeLock = null;         // keeps the screen on while listening
@@ -619,6 +710,17 @@
         let plate = 'front';         // the plate being tested, one of the keys of PLATES
         let mode = 1;                // the mode being tested, one of MODES
         let targetFrequencies = {};  // the target frequencies: targetFrequencies.front[5] is that of mode 5 of the front plate, or null
+
+        // the measurement of each mode of each plate: measurements.front[5] is that of mode 5 of the front plate (see
+        // mode-measurement.js)
+        const measurements = {};
+        for (const plateName in PLATES) {
+            measurements[plateName] = {};
+            for (const modeNumber of MODES) {
+                measurements[plateName][modeNumber] = createEmptyMeasurement();
+            }
+        }
+        const currentMeasurement = () => measurements[plate][mode];
 
         // ── Starting and stopping ────────────────────────────────────────────
 
@@ -636,43 +738,103 @@
             showStatus('');
             updateWakeLock();
 
-            let isMicrophoneOn;
+            let hasStarted;
             try {
-                isMicrophoneOn = await startMicrophone();
+                hasStarted = await startMicrophone();
             } catch (error) {
                 stopListening();
                 showError(microphoneErrorText(error));
                 return;
             }
-            if (!isMicrophoneOn) {
+            if (!hasStarted) {
                 return; // the user clicked Stop while the browser was asking for permission
             }
             showSoundTimer = setInterval(showLatestSound, SHOW_SOUND_INTERVAL_MS);
-            // TODO (step 3): say what to do next, e.g. how many more times to tap
-            showStatus('Listening. Tap the plate and watch the graph.');
+            findTapTimer = setInterval(lookForNewTap, FIND_TAP_INTERVAL_MS);
+            lastTapTime = 0;
+            lastClickTime = -1;
+            isLiveGraphWanted = true;
+            showMeasurement();
         }
 
         function stopListening() {
             isListening = false;
             clearInterval(showSoundTimer);
+            clearInterval(findTapTimer);
             stopMicrophone();
             liveSpectrum = null;
             showVolume(0);
-            drawAudioSpectrumGraph();
             showStartButton();
-            showStatus('');
+            showMeasurement();
             updateWakeLock();
         }
 
-        // Called every SHOW_SOUND_INTERVAL_MS while listening: shows the latest sound in the volume bar and the graph
+        // Called every SHOW_SOUND_INTERVAL_MS while listening: shows the latest sound in the volume bar, and in the graph
+        // unless that shows a tap
         function showLatestSound() {
             const samples = getLatestSamples();
             const sampleRate = getSampleRate();
             const lastSeconds = seconds => samples.subarray(-Math.round(seconds * sampleRate));
 
             showVolume(measureVolume(lastSeconds(VOLUME_BAR_SECONDS)));
-            liveSpectrum = measureSpectrum(fadeInAndOut(lastSeconds(LIVE_SPECTRUM_SECONDS)), sampleRate);
-            drawAudioSpectrumGraph();
+            if (isGraphLive()) {
+                liveSpectrum = measureSpectrum(fadeInAndOut(lastSeconds(LIVE_SPECTRUM_SECONDS)), sampleRate);
+                drawAudioSpectrumGraph();
+            }
+        }
+
+        // Called every FIND_TAP_INTERVAL_MS while listening: looks for a new tap that has finished ringing, and adds it to the
+        // measurement of the current mode
+        function lookForNewTap() {
+            const sampleRate = getSampleRate();
+            const newTap = findNewTap(getLatestSamples(), sampleRate, getMicrophoneTime(), lastTapTime);
+            if (!newTap) {
+                return;
+            }
+            lastTapTime = newTap.time;
+            if (newTap.time > lastClickTime - IGNORE_BEFORE_CLICK_SECONDS && newTap.time < lastClickTime + IGNORE_AFTER_CLICK_SECONDS) {
+                return; // this was the sound of a click, or of a finger touching the screen
+            }
+
+            if (newTap.ringing.length < MIN_RINGING_SECONDS * sampleRate) {
+                showStatus('That was too quick. Let the plate ring for a second after each tap.');
+            } else if (addTapToMeasurement(currentMeasurement(), newTap.ringing, sampleRate, FREQUENCY_RANGES_BY_MODE[mode])) {
+                isLiveGraphWanted = false; // so the graph stops at this tap
+                showMeasurement();
+            } else {
+                showStatus('Heard a sound, but no clear mode ' + mode + '. Try moving your fingers a little.');
+            }
+        }
+
+        // ── Changing the measurement of the current mode ─────────────────────
+
+        function removeTap(tapIndex) {
+            currentMeasurement().taps.splice(tapIndex, 1);
+            showMeasurement();
+        }
+
+        // Removes all taps of the current mode, and the peak that was chosen for it
+        function clearCurrentMeasurement() {
+            measurements[plate][mode] = createEmptyMeasurement();
+            showMeasurement();
+        }
+
+        // Uses the peak near a frequency in the graph as the mode, instead of the one that was found automatically
+        function choosePeakInGraph(frequency, maxDistance) {
+            choosePeakOfMeasurement(currentMeasurement(), frequency, maxDistance);
+            isLiveGraphWanted = false; // the peak is one of the last tap, so show that
+            showMeasurement();
+        }
+
+        function useAutomaticPeak() {
+            forgetChosenPeak(currentMeasurement());
+            showMeasurement();
+        }
+
+        // Shows the live sound again in the graph, until the next tap
+        function showLiveGraph() {
+            isLiveGraphWanted = true;
+            showMeasurement();
         }
 
         // Keeps the screen on while listening. Browsers drop this when the user leaves the page, so it's called again when
@@ -716,16 +878,16 @@
             document.querySelectorAll('.tab-btn').forEach(button =>
                 button.classList.toggle('selected', button.dataset.plate === plate));
             showTappingTechnique();
-            showModeButtons();
-            drawAudioSpectrumGraph();
+            isLiveGraphWanted = false; // show the last tap of this mode, if it has any
+            showMeasurement();
         }
 
         function selectMode(modeNumber) {
             mode = modeNumber;
             saveToLocalStorage('mode', mode);
             showTappingTechnique();
-            showModeButtons();
-            drawAudioSpectrumGraph();
+            isLiveGraphWanted = false; // show the last tap of this mode, if it has any
+            showMeasurement();
         }
 
         // Changes a target to what was typed in the settings. Anything that isn't a frequency means no target.
@@ -734,8 +896,7 @@
             targetFrequencies[plateName][modeNumber] = frequency >= MIN_TARGET_HZ && frequency <= MAX_TARGET_HZ ? frequency : null;
             saveToLocalStorage('targetFrequencies', targetFrequencies);
             showTargetInputs();
-            showModeButtons();
-            drawAudioSpectrumGraph();
+            showMeasurement();
         }
 
         // ── Saved settings ───────────────────────────────────────────────────
@@ -768,15 +929,26 @@
 
         // ── Showing things on the page ───────────────────────────────────────
 
-        // The modes, with their targets
+        // Shows everything that depends on the taps of the current mode
+        function showMeasurement() {
+            showModeButtons();
+            showStatus(describeNextStep());
+            showReading();
+            showGraphHelp();
+            showTapButtons();
+            showRatio();
+            drawAudioSpectrumGraph();
+        }
+
+        // The modes, with their results so far and their targets
         function showModeButtons() {
             document.querySelectorAll('.mode-btn').forEach(button => {
                 const modeNumber = Number(button.dataset.mode);
+                const result = calculateMeasurementResult(measurements[plate][modeNumber]);
                 const target = targetFrequencies[plate][modeNumber];
                 button.classList.toggle('selected', modeNumber === mode);
                 button.setAttribute('aria-pressed', modeNumber === mode);
-                // TODO (step 3): show the frequency of each mode instead of the "-"
-                button.innerHTML = `Mode ${modeNumber}<b>-</b>`
+                button.innerHTML = `Mode ${modeNumber}<b>${result ? formatFrequency(result.frequency) : '-'}</b>`
                     + (target === null ? 'no target' : `target ${target}`);
             });
         }
@@ -808,6 +980,89 @@
         function showError(message) {
             showStatus(message);
             document.getElementById('status').classList.add('error');
+        }
+
+        // What the user should do now
+        function describeNextStep() {
+            if (!isMicrophoneOn()) {
+                return '';
+            }
+            const result = calculateMeasurementResult(currentMeasurement());
+            if (!result) {
+                return 'Listening. Tap the plate, and let it ring.';
+            }
+            if (result.spread > MAX_TAP_SPREAD * result.frequency) {
+                return 'The taps differ a lot. Remove the odd ones below, or check where you hold the plate.';
+            }
+            const tapsLeft = TAPS_NEEDED - result.tapCount;
+            if (tapsLeft > 0) {
+                return `Got it. Tap ${tapsLeft} more ${tapsLeft === 1 ? 'time' : 'times'}.`;
+            }
+            return `Done: ${result.tapCount} taps within ${formatFrequency(result.spread)} Hz.`;
+        }
+
+        // The result of the current mode, with the nearest note and how it compares to the target
+        function showReading() {
+            const result = calculateMeasurementResult(currentMeasurement());
+            document.getElementById('modeFrequency').textContent = result ? formatFrequency(result.frequency) + ' Hz' : '- Hz';
+
+            const details = [];
+            if (result) {
+                details.push(describeNearestNote(result.frequency));
+                const target = targetFrequencies[plate][mode];
+                if (target !== null) {
+                    const difference = Math.round(result.frequency - target);
+                    details.push(difference === 0 ? 'on target' : `${Math.abs(difference)} Hz ${difference > 0 ? 'above' : 'below'} target`);
+                }
+            }
+            document.getElementById('readingDetails').textContent = details.join(' · ');
+        }
+
+        // What the graph shows if it isn't live, and how to change that
+        function showGraphHelp() {
+            const { taps, chosenFrequency } = currentMeasurement();
+            const help = [];
+            if (chosenFrequency !== null) {
+                help.push(`Using the peak you chose near ${Math.round(chosenFrequency)} Hz.`,
+                    '<button id="automaticPeakBtn" class="link-btn" onclick="useAutomaticPeak()">Find it automatically</button>');
+            } else if (taps.length > 0) {
+                help.push('Wrong peak? Drag across the graph to the right one.');
+            }
+            if (isMicrophoneOn() && !isGraphLive()) {
+                help.push('<button id="liveGraphBtn" class="link-btn" onclick="showLiveGraph()">Show live sound</button>');
+            }
+            document.getElementById('graphHelp').innerHTML = help.join(' ');
+        }
+
+        // A button for every tap. Clicking one removes that tap.
+        function showTapButtons() {
+            const { taps, chosenFrequency } = currentMeasurement();
+            const container = document.getElementById('taps');
+            container.replaceChildren(...taps.map((tap, tapIndex) => {
+                const frequency = findFrequencyOfTap(tap, chosenFrequency);
+                const text = frequency === null ? '?' : formatFrequency(frequency);
+                const button = document.createElement('button');
+                button.className = 'tap-btn';
+                button.title = 'Remove this tap';
+                button.setAttribute('aria-label', `Remove tap of ${text} Hz`);
+                button.innerHTML = `${text}<span>×</span>`;
+                button.onclick = () => removeTap(tapIndex);
+                return button;
+            }));
+            if (taps.length > 0) {
+                const clearButton = document.createElement('button');
+                clearButton.id = 'clearTapsBtn';
+                clearButton.className = 'link-btn';
+                clearButton.textContent = 'Clear all';
+                clearButton.onclick = clearCurrentMeasurement;
+                container.append(clearButton);
+            }
+        }
+
+        function showRatio() {
+            const [mode2, mode5] = [2, 5].map(modeNumber => calculateMeasurementResult(measurements[plate][modeNumber]));
+            document.getElementById('ratio').textContent = mode2 && mode5
+                ? `Mode 5 is ${(mode5.frequency / mode2.frequency).toFixed(2)} times mode 2 (an octave is 2).` : '';
         }
 
         // What to tell the user when startMicrophone() fails
@@ -853,6 +1108,19 @@
             document.getElementById('helpBtn').setAttribute('aria-expanded', !instructions.hidden);
         }
 
+        // A frequency with one decimal, e.g. "349.8"
+        function formatFrequency(frequency) {
+            return frequency.toFixed(1);
+        }
+
+        // The note nearest to a frequency, and how many cents away it is, e.g. "F4 +3 cents". A4 is 440 Hz.
+        function describeNearestNote(frequency) {
+            const semitones = 12 * Math.log2(frequency / 440) + 69; // 69 is A4, counting from C-1
+            const note = Math.round(semitones);
+            const cents = Math.round((semitones - note) * 100);
+            return `${NOTE_NAMES[note % 12]}${Math.floor(note / 12) - 1} ${cents < 0 ? '-' : '+'}${Math.abs(cents)} cents`;
+        }
+
         // ── The graph ────────────────────────────────────────────────────────
 
         // The frequencies that the graph shows for the current mode, from its left to its right side
@@ -861,14 +1129,25 @@
             return { minFrequency: minFrequency - GRAPH_EXTRA_HZ, maxFrequency: maxFrequency + GRAPH_EXTRA_HZ };
         }
 
-        // Shows the sound that the microphone hears now, or an empty graph while it's off
+        // Whether the graph shows what the microphone hears now. If not, it shows the last tap of the current mode, or nothing if
+        // there is none.
+        function isGraphLive() {
+            return isMicrophoneOn() && (isLiveGraphWanted || currentMeasurement().taps.length === 0);
+        }
+
+        // Shows the live sound, or the last tap with the earlier ones in gray behind it (see isGraphLive())
         function drawAudioSpectrumGraph() {
+            const tapSpectrums = isGraphLive() ? [] : currentMeasurement().taps.map(tap => tap.spectrum);
+            const spectrum = isGraphLive() ? liveSpectrum : tapSpectrums.at(-1) ?? null;
+            const result = calculateMeasurementResult(currentMeasurement());
             drawSpectrumGraph(document.getElementById('graph'), {
                 shownRange: shownFrequencyRange(),
                 highlightedRange: FREQUENCY_RANGES_BY_MODE[mode],
-                spectrum: liveSpectrum,
+                spectrum,
+                earlierSpectrums: tapSpectrums.slice(0, -1),
                 targetFrequency: targetFrequencies[plate][mode],
-                pointerFrequency: liveSpectrum ? pointerFrequency : null
+                resultFrequency: result ? result.frequency : null,
+                pointerFrequency: spectrum ? pointerFrequency : null
             });
         }
 
@@ -891,19 +1170,35 @@
             }
         }
 
-        // Moving the mouse over the graph shows the frequency it points at. Touching the graph on a phone doesn't, as the
-        // finger would be in the way.
+        // Clicking or dragging in the graph chooses the nearest peak. Moving the mouse shows the frequency it points at. Touching
+        // the graph on a phone doesn't, as the finger would be in the way.
+        function followPointerInGraph(event) {
+            const canvas = document.getElementById('graph');
+            const x = event.clientX - canvas.getBoundingClientRect().left;
+            const frequencyAt = graphX => graphXToFrequency(canvas, shownFrequencyRange(), graphX);
+            pointerFrequency = event.pointerType === 'mouse' && !isChoosingPeak ? frequencyAt(x) : null;
+            if (isChoosingPeak && isInFrequencyRange(frequencyAt(x), shownFrequencyRange())) {
+                choosePeakInGraph(frequencyAt(x), frequencyAt(x + CHOOSE_PEAK_PIXELS) - frequencyAt(x));
+            } else {
+                drawAudioSpectrumGraph();
+            }
+        }
+
         function setUpGraphPointer() {
             const canvas = document.getElementById('graph');
-            canvas.addEventListener('pointermove', event => {
-                const x = event.clientX - canvas.getBoundingClientRect().left;
-                pointerFrequency = event.pointerType === 'mouse' ? graphXToFrequency(canvas, shownFrequencyRange(), x) : null;
-                drawAudioSpectrumGraph();
+            canvas.addEventListener('pointerdown', event => {
+                isChoosingPeak = true;
+                canvas.setPointerCapture(event.pointerId); // so that a drag may go outside the graph
+                followPointerInGraph(event);
             });
-            canvas.addEventListener('pointerleave', () => {
-                pointerFrequency = null;
-                drawAudioSpectrumGraph();
-            });
+            canvas.addEventListener('pointermove', followPointerInGraph);
+            for (const eventName of ['pointerup', 'pointercancel', 'pointerleave']) {
+                canvas.addEventListener(eventName, () => {
+                    isChoosingPeak = false;
+                    pointerFrequency = null;
+                    drawAudioSpectrumGraph();
+                });
+            }
         }
 
         // ── When the page opens ──────────────────────────────────────────────
@@ -918,6 +1213,14 @@
             }
         });
         document.addEventListener('visibilitychange', updateWakeLock);
+        // see IGNORE_BEFORE_CLICK_SECONDS. The release makes a sound too, e.g. of a mouse button.
+        for (const eventName of ['pointerdown', 'pointerup']) {
+            document.addEventListener(eventName, () => {
+                if (isMicrophoneOn()) {
+                    lastClickTime = getMicrophoneTime();
+                }
+            }, true);
+        }
         const savedMode = loadFromLocalStorage('mode');
         mode = MODES.includes(savedMode) ? savedMode : 1;
         const savedPlate = loadFromLocalStorage('plate');

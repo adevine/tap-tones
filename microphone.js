@@ -89,6 +89,17 @@ function getLatestSamples() {
     return latestSamples;
 }
 
+// Whether the microphone is on. It isn't yet while the browser is still asking for permission.
+function isMicrophoneOn() {
+    return analyser !== null;
+}
+
+// The time of the newest sample of getLatestSamples(), in seconds since the microphone was started. Only call this while the
+// microphone is on.
+function getMicrophoneTime() {
+    return audioContext.currentTime;
+}
+
 // How many samples there are per second. Only call this while the microphone is on.
 function getSampleRate() {
     return audioContext.sampleRate;

@@ -23,7 +23,7 @@ function measureVolume(samples) {
 }
 
 // Which frequencies are in the samples, as a spectrum (see the top of this file). The samples should be faded first, e.g.
-// with fadeInAndOut(). With more samples, frequencies that are close together can be told apart better.
+// with fadeInAndOut() or fadeOut(). With more samples, frequencies that are close together can be told apart better.
 function measureSpectrum(fadedSamples, sampleRate) {
     const averagedSamples = averageGroupsOfSamples(fadedSamples, SAMPLES_PER_GROUP);
     const spectrum = [];
@@ -71,4 +71,9 @@ function measureStrengthOfFrequency(samples, sampleRate, frequency) {
 // starts and ends suddenly, and measureSpectrum() would see those jumps as frequencies that aren't really there.
 function fadeInAndOut(samples) {
     return Float64Array.from(samples, (sample, i) => sample * Math.sin(Math.PI * i / samples.length) ** 2);
+}
+
+// The same, but it only ends in silence. This is for a sound that starts suddenly by itself, like a tap.
+function fadeOut(samples) {
+    return Float64Array.from(samples, (sample, i) => sample * (0.5 + 0.5 * Math.cos(Math.PI * i / samples.length)));
 }

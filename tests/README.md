@@ -31,7 +31,9 @@ If Chrome isn't found, set the `CHROME_PATH` environment variable to where it is
 | spectrum-analysis.test.mjs | Measuring the volume and the spectrum of tones. Doesn't need Chrome |
 | listening.test.mjs | Turning the microphone on and off, the live graph, its frequencies for each mode and its decibels, the large graph, the volume bar, microphone problems, and keeping the screen on |
 | tap-analysis.test.mjs | Finding taps and the frequency of each mode, on a thick and a finished plate, also when tapped softly or in a noisy room, and ignoring other sounds. Doesn't need Chrome |
-| measuring.test.mjs | Listening for taps on the page: the results, removing taps, and choosing another peak in the graph |
+| mode-measurement.test.mjs | Combining several taps into one result, and choosing another peak. Doesn't need Chrome |
+| measuring.test.mjs | Listening for taps on the page, the results, and sounds that don't count |
+| correcting.test.mjs | Stopping the graph at each tap, removing taps, and choosing another peak in the graph |
 | page.test.mjs | The targets, what the page remembers, where to hold and tap, the ? button, and whether the page fits on every screen size |
 | safari.test.mjs | Measuring taps in Safari's engine. Needs a Mac with Apple's command line tools, and is skipped otherwise |
 

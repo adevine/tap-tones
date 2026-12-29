@@ -9,7 +9,7 @@ Tap Tones is a static website app, hosted on Github Pages, which allows a user t
 - Project is hosted at git@github.com:adevine/tap-tones.git
 - Project is deployed through Github Pages. Every commit and push to main results in a new deployment. A sister repo, adevine.github.io, is the root project for the Github Pages account. Note that project uses a CNAME of www.alexdevine.com, so when this repo is deployed it becomes accessible at https://www.alexdevine.com/tap-tones.
 - There are sister projects practice-log, practice-roulette, violin-tuner and call-and-response (and potentially others as they are added). The general structure, style themes and layout should match the sister projects.
-- It only contains static content. index.html holds the page, its styles and its script, which should be simple, easy-to-read HTML, basic Javascript and CSS. The sound has its own script files: microphone.js, spectrum-analysis.js, spectrum-graph.js, and (from step 3, see Status) tap-analysis.js. At some point a manifest.webmanifest and service-worker.js make it installable as an app. Since this app will need to display sound analysis graphs, it will also likely need to make use of canvas, but am open to approaches here.
+- It only contains static content. index.html holds the page, its styles and its script, which should be simple, easy-to-read HTML, basic Javascript and CSS. The sound has its own script files, which don't depend on the page: microphone.js, spectrum-analysis.js, spectrum-graph.js, tap-analysis.js and mode-measurement.js. The top of each explains what it does. At some point a manifest.webmanifest and service-worker.js make it installable as an app. Since this app will need to display sound analysis graphs, it will also likely need to make use of canvas, but am open to approaches here.
 
 ## Principles
 
@@ -34,11 +34,7 @@ Tap Tones is a static website app, hosted on Github Pages, which allows a user t
 
 Keep this section short: only what is in progress, and ideas for later. The plan for a larger feature gets its own file while it's being built (`CLAUDE-PLAN-<feature>.md`, also listed in `_config.yml`). When it's finished, move the decisions worth keeping to CLAUDE-DECISIONS.md, without the steps and commits, and delete the plan.
 
-In progress: rebuilding the finished app in three steps, so that each can be reviewed by itself. Commit b3aa80f has the finished version, and step 3 should end up working the same. Every step is one commit, and nothing is pushed until step 3 is done. CLAUDE-DECISIONS.md already describes the finished version. Tests for later steps are commented out until then.
-
-1. The page and its layout, with a start button that only pretends, and "TODO" for the graph. Done.
-2. The microphone, and showing the spectrum in the graph. Done. The graph moves live while listening, only shows the frequencies around the current mode, and can fill the browser tab, which the finished version didn't have. In step 3 it should freeze at each tap.
-3. Finding taps, and the frequency of the mode in them.
+In progress: nothing at the moment.
 
 Ideas for later:
 

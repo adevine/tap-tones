@@ -47,7 +47,7 @@ test('showing what the microphone hears', async t => {
 
     await page.click('#startBtn');
     await page.checkEqual('stopping turns off the microphone', await page.run(() => [audioContext, microphoneStream, analyser]), [null, null, null]);
-    await page.checkEqual('and empties the graph and the volume bar', [await isLineDrawn(page), await volumeBarWidth(page)], [false, 0]);
+    await page.checkEqual('and empties the graph and the volume bar, without taps', [await isLineDrawn(page), await volumeBarWidth(page)], [false, 0]);
     await page.startListening();
     await page.checkEqual('it can be started again', await strongestShownFrequency(page), 350);
     await page.checkEqual('there are no errors in the page', page.errors, []);

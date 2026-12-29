@@ -8,7 +8,7 @@
 const GRAPH_MIN_DECIBELS = -90;
 const GRAPH_MAX_DECIBELS = -20;
 
-// The room around the graph, in pixels: above it for the label of the target, below it for the frequencies, and to the left of
+// The room around the graph, in pixels: above it for the label of the result or the target, below it for the frequencies, and to the left of
 // it for the decibels
 const GRAPH_TOP_MARGIN = 22;
 const GRAPH_BOTTOM_MARGIN = 18;
@@ -30,8 +30,12 @@ const GRAPH_FONT = '12px "Helvetica Neue", sans-serif';
 // Each of these can be null to leave it out:
 //   spectrum          the line of the graph
 //   targetFrequency   marked with a dashed green line
+//   resultFrequency   marked with a red line and its number of Hz
 //   pointerFrequency  the frequency that the mouse points at, marked with a gray line and its number of Hz
-function drawSpectrumGraph(canvas, { shownRange, highlightedRange, spectrum, targetFrequency, pointerFrequency }) {
+// And this can be an empty list:
+//   earlierSpectrums  gray lines behind the line of the graph
+function drawSpectrumGraph(canvas, options) {
+    const { shownRange, highlightedRange, spectrum, targetFrequency, resultFrequency, pointerFrequency, earlierSpectrums } = options;
     // draw with as many pixels as the screen really has, so that it's sharp on phones too
     canvas.width = canvas.clientWidth * devicePixelRatio;
     canvas.height = canvas.clientHeight * devicePixelRatio;
@@ -44,12 +48,17 @@ function drawSpectrumGraph(canvas, { shownRange, highlightedRange, spectrum, tar
     drawFrequencyScale(drawing, shownRange);
     if (targetFrequency !== null && isInFrequencyRange(targetFrequency, shownRange)) {
         drawFrequencyMarker(drawing, shownRange, targetFrequency, '#2e7d32', [4, 4]);
-        drawing.fillStyle = '#333';
-        drawing.textAlign = 'center';
-        drawing.fillText('target', frequencyToGraphX(canvas, shownRange, targetFrequency), GRAPH_TOP_MARGIN - 7);
     }
+    earlierSpectrums.forEach(earlierSpectrum => drawSpectrumLine(drawing, shownRange, earlierSpectrum, '#b4c2cb', 1));
     if (spectrum !== null) {
-        drawSpectrumLine(drawing, shownRange, spectrum);
+        drawSpectrumLine(drawing, shownRange, spectrum, '#2980b9', 2);
+    }
+    if (resultFrequency !== null) {
+        drawFrequencyMarker(drawing, shownRange, resultFrequency, '#c0392b');
+        drawLabelAboveGraph(drawing, shownRange, resultFrequency, resultFrequency.toFixed(1) + ' Hz');
+    } else if (targetFrequency !== null && isInFrequencyRange(targetFrequency, shownRange)) {
+        // only without a result, as the two labels would often overlap
+        drawLabelAboveGraph(drawing, shownRange, targetFrequency, 'target');
     }
     if (pointerFrequency !== null && isInFrequencyRange(pointerFrequency, shownRange)) {
         drawFrequencyMarker(drawing, shownRange, pointerFrequency, '#999', [2, 3]);
@@ -129,14 +138,20 @@ function drawFrequencyMarker(drawing, shownRange, frequency, color, dashes = [])
     drawing.setLineDash([]);
 }
 
-function drawSpectrumLine(drawing, shownRange, spectrum) {
+function drawLabelAboveGraph(drawing, shownRange, frequency, text) {
+    drawing.fillStyle = '#333';
+    drawing.textAlign = 'center';
+    drawing.fillText(text, frequencyToGraphX(drawing.canvas, shownRange, frequency), GRAPH_TOP_MARGIN - 7);
+}
+
+function drawSpectrumLine(drawing, shownRange, spectrum, color, lineWidth) {
     drawing.beginPath();
     for (let frequency = shownRange.minFrequency; frequency <= shownRange.maxFrequency; frequency++) {
         const strength = spectrum[frequency - SPECTRUM_MIN_HZ];
         drawing.lineTo(frequencyToGraphX(drawing.canvas, shownRange, frequency), strengthToGraphY(drawing.canvas, strength));
     }
-    drawing.strokeStyle = '#2980b9';
-    drawing.lineWidth = 2;
+    drawing.strokeStyle = color;
+    drawing.lineWidth = lineWidth;
     drawing.lineJoin = 'round';
     drawing.stroke();
 }
