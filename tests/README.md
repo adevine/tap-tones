@@ -35,6 +35,7 @@ If Chrome isn't found, set the `CHROME_PATH` environment variable to where it is
 | measuring.test.mjs | Listening for taps on the page, the results, and sounds that don't count |
 | correcting.test.mjs | Stopping the graph at each tap, removing taps, and choosing another peak in the graph |
 | page.test.mjs | The targets, what the page remembers, where to hold and tap, the ? button, and whether the page fits on every screen size |
+| app.test.mjs | Installing the page as an app, and using it offline |
 | safari.test.mjs | Measuring taps in Safari's engine. Needs a Mac with Apple's command line tools, and is skipped otherwise |
 
 The other files are shared code (helpers.mjs), the computer-made taps (plate-sounds.mjs), and a small program that opens the page in Safari's engine (safari-page.swift).

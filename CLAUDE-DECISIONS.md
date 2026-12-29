@@ -37,6 +37,12 @@ Decisions that aren't obvious from the code, by feature. The ground rules are in
 - `LIVE_SPECTRUM_SECONDS` (0.5): with 0.35, mode 1 was 8.9 Hz wide instead of 6.7 (10 decibels below its top), and with 0.65 the graph reacted too slowly. Modes 2 and 5 hardly change, as they fade too quickly.
 - The height is the real strength in decibels, and isn't adapted to the sound, or silence would show large peaks. `GRAPH_MIN_DECIBELS` and `GRAPH_MAX_DECIBELS` are chosen by eye, and may need changing after testing with real plates.
 
+## Installable app (PWA)
+
+- It works the same as in Violin Tuner. The service worker is network first, so new pushes reach people straight away, with no version numbers to update. Saved copies are only used offline.
+- images/icon.svg is the source of the icon: the front plate with the nodal lines of mode 2 and where to hold and tap it, in the style of the sister apps' icons. The lines are solid, unlike in the page's diagram, as dashes look like dots at the size of a home screen. The PNGs (512, 192 and, for iPhones and iPads, 180 pixels) are rendered from it with macOS Quick Look (`qlmanage -t -s <size>`). Re-render them if it changes. Keep the drawing within the central safe circle, as some systems crop icons to a circle.
+- iPhones and iPads don't offer to install the app. Users have to choose Share, then "Add to Home Screen".
+
 ## Look of the page
 
 - The plates are the tabs, as every plate has its own results and targets. The mode buttons also show the results, so no separate summary is needed.

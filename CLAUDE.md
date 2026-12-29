@@ -2,14 +2,14 @@
 
 Tap Tones is a static website app, hosted on Github Pages, which allows a user to check for different tap tone frequencies of free plates for Mode 1, Mode 2 and Mode 5 resonances.
 
-**Read the relevant section of [CLAUDE-DECISIONS.md](CLAUDE-DECISIONS.md) before changing how any of these work:** what is measured, finding the frequency, or the look of the page.
+**Read the relevant section of [CLAUDE-DECISIONS.md](CLAUDE-DECISIONS.md) before changing how any of these work:** what is measured, finding the frequency, the graph, the installable app, or the look of the page.
 
 ## Structure of the project and architectural principles
 
 - Project is hosted at git@github.com:adevine/tap-tones.git
 - Project is deployed through Github Pages. Every commit and push to main results in a new deployment. A sister repo, adevine.github.io, is the root project for the Github Pages account. Note that project uses a CNAME of www.alexdevine.com, so when this repo is deployed it becomes accessible at https://www.alexdevine.com/tap-tones.
 - There are sister projects practice-log, practice-roulette, violin-tuner and call-and-response (and potentially others as they are added). The general structure, style themes and layout should match the sister projects.
-- It only contains static content. index.html holds the page, its styles and its script, which should be simple, easy-to-read HTML, basic Javascript and CSS. The sound has its own script files, which don't depend on the page: microphone.js, spectrum-analysis.js, spectrum-graph.js, tap-analysis.js and mode-measurement.js. The top of each explains what it does. At some point a manifest.webmanifest and service-worker.js make it installable as an app. Since this app will need to display sound analysis graphs, it will also likely need to make use of canvas, but am open to approaches here.
+- It only contains static content. index.html holds the page, its styles and its script, which should be simple, easy-to-read HTML, basic Javascript and CSS. The sound has its own script files, which don't depend on the page: microphone.js, spectrum-analysis.js, spectrum-graph.js, tap-analysis.js and mode-measurement.js. The top of each explains what it does. manifest.webmanifest and service-worker.js make the page installable as an app that works offline. The graph is drawn on a canvas.
 
 ## Principles
 
@@ -26,6 +26,7 @@ Tap Tones is a static website app, hosted on Github Pages, which allows a user t
 - `scratch` is the folder we use for experiments, brainstorming and tests. It is in .gitignore.
 - No special dashes anywhere (i.e. endash or emdash). Just use hyphens instead.
 - Files that shouldn't be on the website (tests and these notes) are listed in `_config.yml`.
+- **Any new file the page needs must be added to `FILES` in service-worker.js**, or it won't work offline.
 - Browser storage is shared with the sister apps. localStorage, IndexedDB and the Cache API belong to the whole origin (https://www.alexdevine.com), not to a path, so /violin-tuner/, /practice-roulette/ and /call-and-response/, etc. see the same data. Therefore, if we end up using storage:
     - Prefix all NEW storage names with `tapTones`, e.g. a localStorage key `tapTones.someKey`.
     - Never clear storage wholesale (e.g. `localStorage.clear()`), as that would delete the other apps' data too.
@@ -42,4 +43,3 @@ Ideas for later:
 - To confirm at violin making school: the back plate's targets, which may be about a whole step above the front plate's (roughly 101, 168 and 393 Hz), and whether the hold and tap positions match what is taught there.
 - Saving the tap tones of each plate, e.g. with its weight and stage, to follow it while it's being thinned.
 - Viola and cello.
-- Installing the page as an app (manifest.webmanifest, service-worker.js and icons), as in the sister apps.

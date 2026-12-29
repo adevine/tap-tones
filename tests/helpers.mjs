@@ -172,6 +172,19 @@ export async function openBrowser(test) {
             await page.goTo('/');
         },
 
+        // Stops the web server, so that the page can't reach its files any more, as if offline. playTap() needs a file that
+        // isn't part of the app, so a copy of that is saved first.
+        async goOffline() {
+            await page.run(async () => {
+                const file = '/tests/plate-sounds.mjs';
+                await (await caches.open('tapTones')).put(file, await fetch(file));
+            });
+            webServer.stop();
+        },
+
+        // What Chrome thinks is missing before the page can be installed as an app
+        installProblems: async () => (await send('Page.getInstallabilityErrors')).installabilityErrors,
+
         // Clicks the middle of an element
         async click(selector) {
             const position = await page.run(selector => {

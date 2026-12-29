@@ -4,7 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Tap Tones</title>
+    <link rel="icon" type="image/png" href="images/icon-192.png">
+    <!-- installing as an app: the manifest describes the app, and service-worker.js (registered at the end of the script)
+         lets it work offline. iPhones and iPads use the apple- icon and title instead of the manifest's. -->
+    <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#4caf50">
+    <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="Tap Tones">
     <style>
         /* ── Colors used throughout the page (the same as the sister apps) ── */
         :root {
@@ -1202,6 +1208,12 @@
         }
 
         // ── When the page opens ──────────────────────────────────────────────
+
+        // the service worker lets the page be installed as an app and work offline (browsers without service workers just use
+        // the page as normal)
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('service-worker.js');
+        }
 
         loadTargetsFromLocalStorage();
         showTargetInputs();
